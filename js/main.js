@@ -27,6 +27,44 @@
   var easeInOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   var easeOut = function (t) { return 1 - Math.pow(1 - t, 4); };
 
+  /* ---------- Wording the script writes, per page language ---------------- */
+  var WORDS = {
+    'Close': ['Fermer', 'Schließen', 'Chiudi'],
+    'Menu': ['Menu', 'Menü', 'Menu'],
+    'Play': ['Lecture', 'Abspielen', 'Riproduci'],
+    'Pause': ['Pause', 'Pause', 'Pausa'],
+    'Send message': ['Envoyer', 'Nachricht senden', 'Invia messaggio'],
+    'Continue in email': ['Continuer par e-mail', 'Weiter per E-Mail', 'Continua via email'],
+    'Sending': ['Envoi en cours', 'Wird gesendet', 'Invio in corso'],
+    'Please enter your name.': ['Veuillez indiquer votre nom.', 'Bitte geben Sie Ihren Namen ein.', 'Inserisci il tuo nome.'],
+    'Please enter your email address.': ['Veuillez indiquer votre adresse e-mail.', 'Bitte geben Sie Ihre E-Mail-Adresse ein.', 'Inserisci il tuo indirizzo email.'],
+    'That email doesn’t look right. Check for typos, e.g. name@company.com.': ['Cette adresse semble incorrecte. Vérifiez la saisie, par ex. nom@entreprise.com.', 'Diese E-Mail-Adresse sieht nicht richtig aus. Bitte prüfen, z. B. name@firma.de.', 'Questa email non sembra corretta. Controlla, es. nome@azienda.it.'],
+    'Please choose a project type.': ['Veuillez choisir un type de projet.', 'Bitte wählen Sie eine Art von Projekt.', 'Scegli il tipo di progetto.'],
+    'Please say a little about the project.': ['Dites-nous quelques mots sur le projet.', 'Bitte erzählen Sie kurz etwas zum Projekt.', 'Raccontaci qualcosa del progetto.'],
+    'A few more details help you get a proper reply (at least 20 characters).': ['Quelques détails de plus permettent une vraie réponse (20 caractères minimum).', 'Mit ein paar Details mehr können wir richtig antworten (mindestens 20 Zeichen).', 'Qualche dettaglio in più aiuta a risponderti bene (almeno 20 caratteri).'],
+    'Name': ['Nom', 'Name', 'Nome'],
+    'Email': ['E-mail', 'E-Mail', 'Email'],
+    'Business': ['Entreprise', 'Unternehmen', 'Attività'],
+    'Project type': ['Type de projet', 'Art des Projekts', 'Tipo di progetto'],
+    'One more step: press send in your email app.': ['Encore une étape : appuyez sur Envoyer dans votre messagerie.', 'Noch ein Schritt: Drücken Sie in Ihrem E-Mail-Programm auf Senden.', 'Ancora un passo: premi Invia nella tua app di posta.'],
+    'It should open with your message ready. If nothing opens, copy the message and send it to {email}.': ['Elle devrait s’ouvrir avec votre message prêt. Si rien ne s’ouvre, copiez le message et envoyez-le à {email}.', 'Es sollte sich mit Ihrer fertigen Nachricht öffnen. Falls nicht, kopieren Sie die Nachricht und senden Sie sie an {email}.', 'Dovrebbe aprirsi con il messaggio già pronto. Se non si apre nulla, copia il messaggio e invialo a {email}.'],
+    'Copy the message': ['Copier le message', 'Nachricht kopieren', 'Copia il messaggio'],
+    'Copied': ['Copié', 'Kopiert', 'Copiato'],
+    'Your message': ['Votre message', 'Ihre Nachricht', 'Il tuo messaggio'],
+    'Website enquiry from {name}': ['Demande via le site de {name}', 'Website-Anfrage von {name}', 'Richiesta dal sito di {name}'],
+    'Thank you, {name}. Your message is on its way.': ['Merci, {name}. Votre message est en route.', 'Danke, {name}. Ihre Nachricht ist unterwegs.', 'Grazie, {name}. Il tuo messaggio è in viaggio.'],
+    'You’ll get a reply at {email}.': ['La réponse arrivera à {email}.', 'Die Antwort geht an {email}.', 'Riceverai una risposta a {email}.'],
+    'Your message didn’t send.': ['Votre message n’est pas parti.', 'Ihre Nachricht wurde nicht gesendet.', 'Il messaggio non è stato inviato.'],
+    'Something went wrong on this side. Your details are still in the form, so please try again in a moment.': ['Une erreur s’est produite de notre côté. Vos informations sont toujours dans le formulaire : réessayez dans un instant.', 'Bei uns ist etwas schiefgelaufen. Ihre Angaben stehen noch im Formular, bitte versuchen Sie es gleich noch einmal.', 'Qualcosa è andato storto dalla nostra parte. I dati sono ancora nel modulo: riprova tra poco.'],
+    'You can also write to {email}.': ['Vous pouvez aussi écrire à {email}.', 'Sie können auch an {email} schreiben.', 'Puoi anche scrivere a {email}.']
+  };
+  var col = ['fr', 'de', 'it'].indexOf(root.lang);
+  // the English text is the key; {name} and {email} are filled in afterwards
+  var t = function (text, fill) {
+    var out = col > -1 && WORDS[text] ? WORDS[text][col] : text;
+    return out.replace(/\{(\w+)\}/g, function (m, key) { return fill && key in fill ? fill[key] : m; });
+  };
+
   /* One scroll/resize loop for everything that follows the scroll position */
   var frameTasks = [];
   var ticking = false;
@@ -53,9 +91,9 @@
       Array.prototype.slice.call(node.childNodes).forEach(function (child) {
         if (child.nodeType === 3) {
           var frag = doc.createDocumentFragment();
-          child.textContent.split(/(\s+)/).forEach(function (part) {
+          child.textContent.split(/([ \t\r\n]+)/).forEach(function (part) {
             if (!part) return;
-            if (/^\s+$/.test(part)) { frag.appendChild(doc.createTextNode(' ')); return; }
+            if (/^[ \t\r\n]+$/.test(part)) { frag.appendChild(doc.createTextNode(' ')); return; }
             var mask = doc.createElement('span'); mask.className = 'wm';
             var inner = doc.createElement('span'); inner.className = 'wi';
             inner.style.setProperty('--i', index++);
@@ -66,7 +104,7 @@
         } else if (child.nodeType === 1) { walk(child); }
       });
     }
-    el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
+    el.setAttribute('aria-label', el.textContent.replace(/[ \t\r\n]+/g, ' ').trim());
     walk(el);
   }
   $$('[data-split]').forEach(splitWords);
@@ -79,9 +117,9 @@
       Array.prototype.slice.call(node.childNodes).forEach(function (child) {
         if (child.nodeType === 3) {
           var frag = doc.createDocumentFragment();
-          child.textContent.split(/(\s+)/).forEach(function (part) {
+          child.textContent.split(/([ \t\r\n]+)/).forEach(function (part) {
             if (!part) return;
-            if (/^\s+$/.test(part)) { frag.appendChild(doc.createTextNode(' ')); return; }
+            if (/^[ \t\r\n]+$/.test(part)) { frag.appendChild(doc.createTextNode(' ')); return; }
             var w = doc.createElement('span'); w.className = 'w'; w.textContent = part;
             statementWords.push(w); frag.appendChild(w);
           });
@@ -207,7 +245,7 @@
     menu.classList.toggle('is-open', open);
     menu.setAttribute('aria-hidden', String(!open));
     toggle.setAttribute('aria-expanded', String(open));
-    if (toggleText) toggleText.textContent = open ? 'Close' : 'Menu';
+    if (toggleText) toggleText.textContent = t(open ? 'Close' : 'Menu');
     body.classList.toggle('menu-open', open);
     if (nav) nav.classList.remove('is-hidden');
     $$('a', menu).forEach(function (a) { a.tabIndex = open ? 0 : -1; });
@@ -232,6 +270,15 @@
       }
     });
     onMq('(min-width: 861px)', function (m) { if (m.matches) setMenu(false); });
+  }
+
+  // Language menu: closes on Escape or a click elsewhere
+  var lang = $('.lang');
+  if (lang) {
+    doc.addEventListener('click', function (e) { if (!lang.contains(e.target)) lang.open = false; });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && lang.open) { lang.open = false; $('summary', lang).focus(); }
+    });
   }
 
   /* ---------- Hero: the symbol as a real 3D object -------------------------
@@ -630,7 +677,7 @@
     };
     var paint = function () {
       btn.classList.toggle('is-paused', video.paused);
-      if (label) label.textContent = video.paused ? 'Play' : 'Pause';
+      if (label) label.textContent = t(video.paused ? 'Play' : 'Pause');
     };
     var start = function () {
       loadClip();
@@ -730,16 +777,16 @@
     var btnText = $('.btn__text', submitBtn) || submitBtn;
     var knob = $('.btn__knob', submitBtn);
     var knobIcon = knob ? knob.innerHTML : '';
-    var IDLE_TEXT = (form.getAttribute('data-endpoint') || '').trim() ? 'Send message' : 'Continue in email';
+    var IDLE_TEXT = (form.getAttribute('data-endpoint') || '').trim() ? t('Send message') : t('Continue in email');
     btnText.textContent = IDLE_TEXT;
     var studioEmail = (form.getAttribute('data-email') || '').trim();
     var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
     var rules = {
-      name: function (v) { return v.trim().length < 2 ? 'Please enter your name.' : ''; },
-      email: function (v) { return !v.trim() ? 'Please enter your email address.' : (!EMAIL.test(v.trim()) ? 'That email doesn’t look right. Check for typos, e.g. name@company.com.' : ''); },
-      projectType: function (v) { return !v ? 'Please choose a project type.' : ''; },
-      message: function (v) { var n = v.trim().length; return n === 0 ? 'Please say a little about the project.' : (n < 20 ? 'A few more details help you get a proper reply (at least 20 characters).' : ''); }
+      name: function (v) { return v.trim().length < 2 ? t('Please enter your name.') : ''; },
+      email: function (v) { return !v.trim() ? t('Please enter your email address.') : (!EMAIL.test(v.trim()) ? t('That email doesn’t look right. Check for typos, e.g. name@company.com.') : ''); },
+      projectType: function (v) { return !v ? t('Please choose a project type.') : ''; },
+      message: function (v) { var n = v.trim().length; return n === 0 ? t('Please say a little about the project.') : (n < 20 ? t('A few more details help you get a proper reply (at least 20 characters).') : ''); }
     };
 
     var validateField = function (input) {
@@ -770,7 +817,7 @@
     };
     var setBusy = function (busy) {
       submitBtn.disabled = busy;
-      btnText.textContent = busy ? 'Sending' : IDLE_TEXT;
+      btnText.textContent = busy ? t('Sending') : IDLE_TEXT;
       if (knob) knob.innerHTML = busy ? '<span class="spinner"></span>' : knobIcon;
     };
 
@@ -810,29 +857,30 @@
       var endpoint = safeEndpoint((form.getAttribute('data-endpoint') || '').trim());
       var accessKey = (form.getAttribute('data-access-key') || '').trim();
       if (accessKey) data.access_key = accessKey;   // Web3Forms
-      var orEmail = studioEmail ? ' You can also write to ' + studioEmail + '.' : '';
+      var orEmail = studioEmail ? ' ' + t('You can also write to {email}.', { email: studioEmail }) : '';
 
       // No backend connected: hand the finished message to the visitor's own email app
       if (!endpoint || typeof window.fetch !== 'function') {
-        var lines = ['Name: ' + data.name, 'Email: ' + data.email];
-        if (data.business) lines.push('Business: ' + data.business);
-        lines.push('Project type: ' + data.projectType, '', data.message);
+        var colon = root.lang === 'fr' ? '\u00a0: ' : ': ';
+        var lines = [t('Name') + colon + data.name, t('Email') + colon + data.email];
+        if (data.business) lines.push(t('Business') + colon + data.business);
+        lines.push(t('Project type') + colon + data.projectType, '', data.message);
         var letter = lines.join('\n');
-        showStatus('info', 'One more step: press send in your email app.',
-          'It should open with your message ready. If nothing opens, copy the message and send it to ' + studioEmail + '.');
+        showStatus('info', t('One more step: press send in your email app.'),
+          t('It should open with your message ready. If nothing opens, copy the message and send it to {email}.', { email: studioEmail }));
         var copy = doc.createElement('button');
-        copy.type = 'button'; copy.className = 'btn btn--sm btn--plain'; copy.textContent = 'Copy the message';
+        copy.type = 'button'; copy.className = 'btn btn--sm btn--plain'; copy.textContent = t('Copy the message');
         copy.addEventListener('click', function () {
-          var done = function () { copy.textContent = 'Copied'; };
+          var done = function () { copy.textContent = t('Copied'); };
           var select = function () {   // no clipboard access: show the text, ready to copy by hand
             var box = doc.createElement('textarea');
-            box.readOnly = true; box.rows = 6; box.value = letter; box.className = 'form__letter'; box.setAttribute('aria-label', 'Your message');
+            box.readOnly = true; box.rows = 6; box.value = letter; box.className = 'form__letter'; box.setAttribute('aria-label', t('Your message'));
             copy.parentNode.replaceChild(box, copy); box.focus(); box.select();
           };
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(letter).then(done, select); else select();
         });
         status.appendChild(copy);
-        window.location.href = 'mailto:' + studioEmail + '?subject=' + encodeURIComponent('Website enquiry from ' + data.name) + '&body=' + encodeURIComponent(letter.replace(/\n/g, '\r\n'));
+        window.location.href = 'mailto:' + studioEmail + '?subject=' + encodeURIComponent(t('Website enquiry from {name}', { name: data.name })) + '&body=' + encodeURIComponent(letter.replace(/\n/g, '\r\n'));
         return;
       }
 
@@ -854,12 +902,12 @@
       }).then(function () {
         form.reset();
         $$('.field', form).forEach(function (f) { f.classList.remove('is-invalid'); });
-        showStatus('success', 'Thank you, ' + data.name.split(' ')[0] + '. Your message is on its way.',
-          'You’ll get a reply at ' + data.email + '.');
+        showStatus('success', t('Thank you, {name}. Your message is on its way.', { name: data.name.split(' ')[0] }),
+          t('You’ll get a reply at {email}.', { email: data.email }));
         status.focus();
       }).catch(function () {
-        showStatus('error', 'Your message didn’t send.',
-          'Something went wrong on this side. Your details are still in the form, so please try again in a moment.' + orEmail);
+        showStatus('error', t('Your message didn’t send.'),
+          t('Something went wrong on this side. Your details are still in the form, so please try again in a moment.') + orEmail);
       }).then(function () { window.clearTimeout(timer); setBusy(false); });
     });
 
