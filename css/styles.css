@@ -60,16 +60,19 @@
 
 /* Page tone: set on <body data-tone> by the section in view */
 body, body[data-tone="light"] {
+  background-color: #F5F5F2;
   --bg: #F5F5F2; --fg: #101010; --muted: #666870;
   --line: rgba(16, 16, 16, 0.14); --surface: #EAEAE6;
   --thread-body: #17171A; --thread-edge: #4B4C51; --thread-line: #8E9096;
 }
 body[data-tone="dark"] {
+  background-color: #101010;
   --bg: #101010; --fg: #F5F5F2; --muted: #A2A4AA;
   --line: rgba(245, 245, 242, 0.14); --surface: #1A1A1B;
   --thread-body: #151516; --thread-edge: rgba(191, 192, 195, 0.6); --thread-line: rgba(191, 192, 195, 0.32);
 }
 body[data-tone="black"] {
+  background-color: #000000;
   --bg: #000000; --fg: #F5F5F2; --muted: #A2A4AA;
   --line: rgba(245, 245, 242, 0.14); --surface: #121213;
   --thread-body: #0C0C0D; --thread-edge: rgba(191, 192, 195, 0.6); --thread-line: rgba(133, 133, 216, 0.5);
@@ -80,7 +83,6 @@ body[data-tone="black"] {
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: var(--fs-body);
@@ -90,7 +92,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
-  transition: --bg 0.9s var(--ease-in-out), --fg 0.9s var(--ease-in-out), --muted 0.9s var(--ease-in-out), --line 0.9s var(--ease-in-out), --surface 0.9s var(--ease-in-out);
+  /* Only the background fades. The inherited colours switch once, halfway through:
+     animating them restyled the whole page on every frame and made scrolling stutter. */
+  transition: background-color 0.9s var(--ease-in-out), --bg 0s 0.45s, --fg 0s 0.45s, --muted 0s 0.45s, --line 0s 0.45s, --surface 0s 0.45s;
 }
 img, svg { display: block; max-width: 100%; }
 img { height: auto; }

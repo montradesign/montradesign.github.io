@@ -394,31 +394,37 @@
 
     // Everything the GPU holds is built here, so it can be rebuilt after a lost context
     var U = {};
-    function build() {
+    // Asking for a compile or link result makes the page wait for the graphics driver, which froze
+    // first visits. Where the browser can say when it has finished, ask only then.
+    function build(done) {
       try {
-        var compile = function (type, src) {
-          var s = gl.createShader(type);
-          if (!s) return null;
-          gl.shaderSource(s, src); gl.compileShader(s);
-          return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
-        };
-        var vs = compile(gl.VERTEX_SHADER, VERT), fs = compile(gl.FRAGMENT_SHADER, FRAG);
-        if (!vs || !fs) return false;
+        var parallel = gl.getExtension('KHR_parallel_shader_compile');
         var prog = gl.createProgram();
-        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
-        gl.useProgram(prog);
-        var buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        var loc = gl.getAttribLocation(prog, 'p');
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        ['uRes', 'uRot', 'uFocus', 'uDist', 'uShift', 'uTan', 'uFlat', 'uPx'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
-        return true;
-      } catch (err) { return false; }
+        [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(function (part) {
+          var s = gl.createShader(part[0]);
+          gl.shaderSource(s, part[1]); gl.compileShader(s); gl.attachShader(prog, s);
+        });
+        gl.linkProgram(prog);
+        var finish = function () {
+          // a shader that failed to compile fails the link too
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { done(false); return; }
+          gl.useProgram(prog);
+          var buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          var loc = gl.getAttribLocation(prog, 'p');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          ['uRes', 'uRot', 'uFocus', 'uDist', 'uShift', 'uTan', 'uFlat', 'uPx'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+          done(true);
+        };
+        if (!parallel) { finish(); return; }
+        (function wait() {
+          if (gl.isContextLost()) return;   // the restore handler starts again
+          if (gl.getProgramParameter(prog, parallel.COMPLETION_STATUS_KHR)) finish(); else requestAnimationFrame(wait);
+        })();
+      } catch (err) { done(false); }
     }
-    if (!build()) return false;
 
     var dpr = 1, cw = 0, ch = 0, quality = 2;
     var stage = { cx: 0, cy: 0, w: 1 };
@@ -428,7 +434,9 @@
       dpr = Math.min(window.devicePixelRatio || 1, cw < 861 ? 1.5 : 2, quality);
       // keep the pixel count sane on large and high-density displays
       while (cw * ch * dpr * dpr > 3800000 && dpr > 1) dpr -= 0.125;
-      heroCanvas.width = Math.round(cw * dpr); heroCanvas.height = Math.round(ch * dpr);
+      // phones fire resize as the address bar moves; reallocating an unchanged canvas would stutter
+      var pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+      if (heroCanvas.width !== pw || heroCanvas.height !== ph) { heroCanvas.width = pw; heroCanvas.height = ph; }
       gl.viewport(0, 0, heroCanvas.width, heroCanvas.height);
       var pr = pin.getBoundingClientRect(), sr = symbol.getBoundingClientRect();
       stage.cx = sr.left - pr.left + sr.width / 2;
@@ -440,11 +448,21 @@
 
     // Context lost (GPU reset, tab put to sleep, too many contexts): keep the layout exactly
     // as it is and show the still image; pick the 3D back up if the browser restores it.
-    var lost = false, gaveUp = false;
+    var lost = false, gaveUp = false, ready = false, stillTimer = 0;
+    function built(ok) {
+      window.clearTimeout(stillTimer);
+      if (!ok) {          // no 3D after all: the plain hero with the still image
+        gaveUp = true; has3d = false;
+        hero.classList.remove('has-3d', 'gl-lost'); hero.classList.add('no-3d');
+        requestFrame();
+        return;
+      }
+      ready = true; hero.classList.remove('gl-lost'); run();
+    }
     heroCanvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost = true; hero.classList.add('gl-lost'); });
     heroCanvas.addEventListener('webglcontextrestored', function () {
-      if (gaveUp || !build()) return;
-      lost = false; hero.classList.remove('gl-lost'); measure(); run();
+      if (gaveUp) return;
+      lost = false; ready = false; measure(); build(built);
     });
 
     var pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -514,16 +532,16 @@
       running = true;
       var last = 0, slow = 0, crawl = 0, counted = 0, strikes = 0;
       requestAnimationFrame(function frame(now) {
-        if (!visible || doc.hidden || lost) { running = false; return; }
-        // if the device struggles, step the render resolution down (never below 1x)
+        if (!visible || doc.hidden || lost || !ready) { running = false; return; }
+        // if the device struggles, step the render resolution down (a little soft beats stuttering)
         if (last) {
           var dt = now - last;
           if (dt < 200) { counted++; if (dt > 26) slow++; if (dt > 50) crawl++; }
-          if (counted >= 40) {
-            if (slow > 22 && quality > 1) { quality = Math.max(1, Math.min(quality, dpr) - 0.25); measure(); }
-            // still under 20 fps at the lowest resolution, three checks in a row: the still image serves better
-            strikes = (quality <= 1 && crawl > 30) ? strikes + 1 : 0;
-            if (strikes >= 3) { gaveUp = true; lost = true; hero.classList.add('gl-lost'); running = false; return; }
+          if (counted >= 20) {
+            if (slow > 11 && quality > 0.6) { quality = Math.max(0.6, Math.min(quality, dpr) - 0.25); measure(); }
+            // still under 20 fps at the lowest resolution, six checks in a row: the still image serves better
+            strikes = (quality <= 0.6 && crawl > 15) ? strikes + 1 : 0;
+            if (strikes >= 6) { gaveUp = true; lost = true; hero.classList.add('gl-lost'); running = false; return; }
             counted = 0; slow = 0; crawl = 0;
           }
         }
@@ -537,7 +555,10 @@
     }
     doc.addEventListener('visibilitychange', function () { if (!doc.hidden) run(); });
     hero.classList.add('has-3d');
-    run();
+    build(built);
+    if (gaveUp) return false;
+    // still preparing after a moment: show the still image meanwhile
+    if (!ready) stillTimer = window.setTimeout(function () { if (!ready) hero.classList.add('gl-lost'); }, 600);
     return true;
   }
 
