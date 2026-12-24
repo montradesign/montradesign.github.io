@@ -5,7 +5,7 @@ import { blocks, strings, keep } from './translations.mjs';
 
 const root = new URL('../', import.meta.url);
 const source = readFileSync(new URL('index.html', root), 'utf8');
-const SITE = 'https://montradesign.github.io/';
+const SITE = 'https://montradesign.com/';
 const LANGS = ['en', 'fr', 'de', 'it'];
 const ATTRS = ['alt', 'aria-label', 'placeholder', 'title', 'data-message', 'data-type'];
 const META = /(<meta (?:name|property)="(?:description|og:title|og:description|og:image:alt|twitter:title|twitter:description)" content=")([^"]*)(")/g;
